@@ -291,6 +291,22 @@ function wireActions() {
   document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
+    // Check toggle-favorite first: star is nested inside an open-command <a>
+    const favoriteEl = target.closest('[data-action="toggle-favorite"]');
+    if (favoriteEl instanceof HTMLElement) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = favoriteEl.dataset.id;
+      if (!id) return;
+      const favorites = getFavorites();
+      if (favorites.has(id)) favorites.delete(id);
+      else favorites.add(id);
+      saveFavorites(favorites);
+      renderAllNavigation();
+      return;
+    }
+
     const actionEl = target.closest('[data-action]');
     if (!(actionEl instanceof HTMLElement)) return;
     const action = actionEl.dataset.action;
@@ -310,18 +326,6 @@ function wireActions() {
         window.location.href = `/${commandSlug}`;
       }
       return;
-    }
-
-    if (action === 'toggle-favorite') {
-      event.preventDefault();
-      event.stopPropagation();
-      const id = actionEl.dataset.id;
-      if (!id) return;
-      const favorites = getFavorites();
-      if (favorites.has(id)) favorites.delete(id);
-      else favorites.add(id);
-      saveFavorites(favorites);
-      renderAllNavigation();
     }
   });
 

@@ -33,23 +33,20 @@ interface Props {
 
 const { command, isSelected = false, onClick } = Astro.props;
 
-// Función para asignar colores a categorías
 function getCategoryColor(category: string): string {
   const colorMap: { [key: string]: string } = {
     'cifrado': 'purple',
-    'Cifrado': 'purple',
     'escan': 'blue',
-    'Escan': 'blue',
     'linux': 'green',
-    'Linux': 'green',
     'python': 'green',
-    'Python': 'green',
     'config': 'indigo',
-    'Config': 'indigo',
-    'all': 'gray'
+    'osint': 'amber',
+    'redes': 'cyan',
+    'general': 'gray',
+    'dns': 'red',
+    'all': 'gray',
   };
-  
-  return colorMap[category] || 'blue';
+  return colorMap[category.toLowerCase()] || 'indigo';
 }
 
 const categoryColor = getCategoryColor(command.category);
