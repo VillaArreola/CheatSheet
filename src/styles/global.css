@@ -281,4 +281,47 @@
     border-radius: 0 0.5rem 0.5rem 0;
     padding: 0.75rem 1rem;
   }
+
+  #markdown-content.prose table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #markdown-content.prose p,
+  #markdown-content.prose li {
+    overflow-wrap: anywhere;
+  }
+
+  #markdown-content.prose a {
+    word-break: break-word;
+  }
+
+  #markdown-content.prose code:not(pre code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 640px) {
+    #markdown-content.prose thead th,
+    #markdown-content.prose tbody td {
+      padding: 0.35rem 0.5rem;
+      font-size: 0.8rem;
+    }
+
+    #markdown-content.prose pre {
+      padding: 0.75rem 0.9rem;
+      font-size: 0.8rem;
+    }
+
+    #markdown-content.prose h2 {
+      font-size: 1.25rem;
+      margin-top: 1.6rem;
+    }
+
+    #markdown-content.prose h3 {
+      font-size: 1.05rem;
+      margin-top: 1.3rem;
+    }
+  }
 }
