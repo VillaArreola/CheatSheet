@@ -1,23 +1,47 @@
----
-const GA_MEASUREMENT_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
----
+<script>
+  import { analyticsId as id } from '../../lib/analytics';
+  const analytics: Window & { dataLayer?: IArguments[] } = window;
+  let loaded = false;
+  let enabled = false;
 
-{GA_MEASUREMENT_ID && (
-  <>
-    <!-- Google tag (gtag.js) -->
-    <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', '{GA_MEASUREMENT_ID}', {
-        page_title: document.title,
-        page_location: window.location.href,
-        custom_map: {
-          'custom_parameter_1': 'command_category',
-          'custom_parameter_2': 'command_name'
+  function gtag(..._args: unknown[]) {
+    (analytics.dataLayer ??= []).push(arguments);
+  }
+
+  document.addEventListener('analytics-preference', event => {
+    if (!id) return;
+    const allowed = (event as CustomEvent<boolean>).detail === true;
+    Reflect.set(window, 'ga-disable-' + id, !allowed);
+    if (allowed === enabled) return;
+    enabled = allowed;
+    if (!enabled) {
+      gtag('consent', 'update', { analytics_storage: 'denied' });
+      // Limit deletion to this app's host, just like the config below.
+      try {
+        for (const name of ['_ga', '_ga_' + id.slice(2)]) {
+          document.cookie = name + '=; Max-Age=0; Path=/';
         }
-      });
-    </script>
-  </>
-)}
+      } catch { /* Cookies may be blocked. */ }
+      return;
+    }
+    if (!loaded) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+      tag.async = true;
+      tag.onerror = () => { loaded = false; };
+      document.head.append(tag);
+      loaded = true;
+      gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied',
+        ad_user_data: 'denied', ad_personalization: 'denied' });
+      gtag('js', new Date());
+    } else {
+      gtag('consent', 'update', { analytics_storage: 'granted' });
+    }
+    gtag('config', id, {
+      cookie_domain: 'none',
+      page_title: document.title,
+      page_location: location.href,
+      custom_map: { custom_parameter_1: 'command_category', custom_parameter_2: 'command_name' },
+    });
+  });
+</script>

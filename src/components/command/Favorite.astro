@@ -1,0 +1,12 @@
+---
+import Icon from '../ui/Icon.astro';
+import type { Command } from '../../data/generated/commands';
+
+interface Props { command: Command }
+const { command } = Astro.props;
+---
+<button type="button" data-action="toggle-favorite" data-id={command.id}
+  class="star icon-button" aria-label={`Favorito: ${command.title.trim()}`} aria-pressed="false"
+  title="Marcar o quitar de favoritos">
+  <Icon name="favorites" size={23} />
+</button>

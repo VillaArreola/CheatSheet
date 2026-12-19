@@ -1,195 +1,172 @@
 ---
-interface Props {
-  commands: Array<{
-    id: string;
-    title: string;
-    description?: string;
-    category: string;
-    command?: string;
-    syntax?: string;
-    tags?: string[];
-  }>;
-  compact?: boolean;
-}
+import Icon from './Icon.astro';
+import type { Command } from '../../data/generated/commands';
 
-const { commands, compact = false } = Astro.props;
-
-function slugify(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9]/g, '');
-}
-
-const commandData = commands.map(cmd => ({
-  title: cmd.title,
-  description: cmd.description || '',
-  category: cmd.category,
-  slug: slugify(cmd.title),
-  tags: (cmd.tags || []).join(' '),
+interface Props { commands: Command[] }
+const index = Astro.props.commands.map(({ title, description, category, tags }) => ({
+  title: title.trim(), description, category, tags,
+  slug: title.toLowerCase().replace(/[^a-z0-9]/g, ''),
 }));
 ---
-
-<div class="relative w-full" id="search-wrapper">
-  <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
-    <svg class={`text-slate-400 dark:text-slate-500 ${compact ? 'h-3.5 w-3.5' : 'h-5 w-5'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-    </svg>
+<div id="search-wrapper" role="search" data-index={JSON.stringify(index)}>
+  <Icon name="search" />
+  <input id="search-input" type="search" placeholder="Buscar comandos…"
+    aria-label="Buscar comandos" aria-autocomplete="list" aria-controls="search-results"
+    aria-expanded="false" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" />
+  <button type="button" hidden>Limpiar</button>
+  <kbd>Ctrl K</kbd>
+  <div class="popover" hidden>
+    <p role="status"></p>
+    <div id="search-results" role="listbox" aria-label="Resultados de búsqueda"></div>
   </div>
-  <input
-    id="search-input"
-    type="search"
-    placeholder="Buscar comandos..."
-    aria-label="Buscar comandos"
-    aria-autocomplete="list"
-    aria-controls="search-results"
-    aria-expanded="false"
-    role="combobox"
-    class={`w-full border border-slate-200/90 dark:border-slate-700 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 bg-white/85 dark:bg-slate-800/85 focus:bg-white dark:focus:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-all touch-manipulation shadow-sm ${compact ? 'pl-8 pr-3 py-1.5 text-xs' : 'pl-10 pr-4 py-2.5 sm:py-3 text-sm sm:text-base'}`}
-    autocomplete="off"
-    autocorrect="off"
-    autocapitalize="off"
-    spellcheck="false"
-  />
-  <div
-    id="search-results"
-    role="listbox"
-    aria-label="Resultados de búsqueda"
-    class="hidden absolute top-full left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-[60] max-h-80 overflow-y-auto"
-  ></div>
 </div>
 
-<script define:vars={{ commandData }}>
-  function initSearch() {
-    const input = document.getElementById('search-input');
-    const results = document.getElementById('search-results');
-    if (!input || !results) return;
+<script>
+  import type { Command } from '../../data/generated/commands';
 
-    // Reset state on each init (e.g. after client-side navigation)
-    input.value = '';
-    results.classList.add('hidden');
-    input.setAttribute('aria-expanded', 'false');
-
-    let activeIndex = -1;
-    let filtered = [];
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+  document.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      document.querySelector<HTMLInputElement>('#search-input')?.select();
     }
+  });
 
-    function highlight(text, query) {
-      const idx = text.toLowerCase().indexOf(query.toLowerCase());
-      if (idx === -1) return escapeHtml(text);
-      return (
-        escapeHtml(text.slice(0, idx)) +
-        '<mark class="bg-sky-200 dark:bg-sky-700 rounded px-0.5">' +
-        escapeHtml(text.slice(idx, idx + query.length)) +
-        '</mark>' +
-        escapeHtml(text.slice(idx + query.length))
-      );
-    }
+  document.addEventListener('astro:page-load', () => {
+    const box = document.getElementById('search-wrapper')!;
+    const input = box.querySelector('input')!;
+    const clear = box.querySelector('button')!;
+    const panel = box.querySelector<HTMLElement>('.popover')!;
+    const status = box.querySelector('p')!;
+    const list = document.getElementById('search-results')!;
+    const commands: (Pick<Command, 'title' | 'category' | 'description' | 'tags'> & { slug: string })[] =
+      JSON.parse(box.dataset.index!);
+    let active = -1;
 
-    function closeResults() {
-      results.classList.add('hidden');
+    function close() {
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
       input.setAttribute('aria-expanded', 'false');
-      activeIndex = -1;
-      filtered = [];
+      panel.hidden = true;
+      list.replaceChildren();
     }
 
-    function setActive(index) {
-      const items = results.querySelectorAll('[role="option"]');
-      items.forEach((el, i) => {
-        const isActive = i === index;
-        el.setAttribute('aria-selected', String(isActive));
-        el.classList.toggle('bg-slate-100', isActive);
-        el.classList.toggle('dark:bg-slate-800', isActive);
-      });
-      activeIndex = index;
+    function render() {
+      close();
+      clear.hidden = !input.value;
+      const term = input.value.toLowerCase().trim();
+      if (!term) return;
+      const matches = commands.filter(cmd =>
+        [cmd.title, cmd.description, cmd.category, ...cmd.tags].join(' ').toLowerCase().includes(term)
+      ).sort((a, b) => Number(b.title.toLowerCase().includes(term)) - Number(a.title.toLowerCase().includes(term)));
+
+      for (const cmd of matches) {
+        const link = document.createElement('a');
+        link.href = '/' + cmd.slug;
+        link.role = 'option';
+        link.id = 'result-' + cmd.slug;
+        link.tabIndex = -1;
+        link.setAttribute('aria-selected', 'false');
+        const title = document.createElement('strong');
+        const pos = cmd.title.toLowerCase().indexOf(term);
+        if (pos < 0) title.textContent = cmd.title;
+        else {
+          const mark = document.createElement('mark');
+          mark.textContent = cmd.title.slice(pos, pos + term.length);
+          title.append(cmd.title.slice(0, pos), mark, cmd.title.slice(pos + term.length));
+        }
+        const category = document.createElement('span');
+        category.textContent = cmd.category;
+        const description = document.createElement('p');
+        description.textContent = cmd.description;
+        link.append(title, category, description);
+        list.append(link);
+      }
+      panel.hidden = false;
+      panel.scrollTop = 0;
+      status.textContent = matches.length ? matches.length + (matches.length === 1 ? ' resultado' : ' resultados') : 'Sin coincidencias';
+      input.setAttribute('aria-expanded', 'true');
     }
 
-    function renderResults(query) {
-      const term = query.trim();
-      if (!term) {
-        closeResults();
+    clear.onclick = () => {
+      input.value = '';
+      input.focus();
+      render();
+    };
+    input.oninput = render;
+    input.onfocus = render;
+    input.onkeydown = event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        clear.click();
         return;
       }
-
-      const lower = term.toLowerCase();
-      filtered = commandData
-        .filter(cmd => {
-          const haystack = [cmd.title, cmd.description, cmd.category, cmd.tags].join(' ').toLowerCase();
-          return haystack.includes(lower);
-        })
-        .slice(0, 8);
-
-      if (filtered.length === 0) {
-        results.innerHTML = `<p class="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Sin resultados para "<strong>${escapeHtml(term)}</strong>"</p>`;
-      } else {
-        results.innerHTML = filtered
-          .map(
-            (cmd, i) => `
-            <a
-              href="/${cmd.slug}"
-              role="option"
-              aria-selected="false"
-              data-index="${i}"
-              class="flex flex-col px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b border-slate-100 dark:border-slate-700/60 last:border-0 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-700"
-            >
-              <span class="font-semibold text-sm text-slate-800 dark:text-slate-100 font-mono">${highlight(cmd.title, term)}</span>
-              ${cmd.description ? `<span class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">${escapeHtml(cmd.description)}</span>` : ''}
-              <span class="text-[10px] uppercase tracking-wider text-sky-600 dark:text-sky-400 mt-0.5">${escapeHtml(cmd.category)}</span>
-            </a>
-          `
-          )
-          .join('');
+      const links = list.querySelectorAll('a');
+      if (!links.length) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        links[Math.max(0, active)].click();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        links[active]?.setAttribute('aria-selected', 'false');
+        active = event.key === 'ArrowDown' ? Math.min(links.length - 1, active + 1) : Math.max(0, active - 1);
+        const option = links[active];
+        option.setAttribute('aria-selected', 'true');
+        input.setAttribute('aria-activedescendant', option.id);
+        option.scrollIntoView({ block: 'nearest' });
       }
-
-      results.classList.remove('hidden');
-      input.setAttribute('aria-expanded', 'true');
-      activeIndex = -1;
-    }
-
-    input.addEventListener('input', e => {
-      renderResults(e.target.value);
+    };
+    box.addEventListener('focusout', event => {
+      if (!box.contains(event.relatedTarget as Node | null)) close();
     });
-
-    input.addEventListener('keydown', e => {
-      if (results.classList.contains('hidden')) return;
-      const items = results.querySelectorAll('[role="option"]');
-
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActive(Math.min(activeIndex + 1, items.length - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActive(Math.max(activeIndex - 1, -1));
-      } else if (e.key === 'Enter' && activeIndex >= 0) {
-        e.preventDefault();
-        items[activeIndex].click();
-      } else if (e.key === 'Escape') {
-        closeResults();
-        input.blur();
-      }
+    list.addEventListener('mousedown', event => event.preventDefault());
+    list.addEventListener('click', () => {
+      panel.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
     });
-
-    input.addEventListener('blur', () => {
-      setTimeout(() => {
-        if (!document.activeElement?.closest('#search-results')) {
-          closeResults();
-        }
-      }, 150);
-    });
-
-    document.addEventListener('click', e => {
-      if (!e.target.closest('#search-wrapper')) {
-        closeResults();
-      }
-    });
-  }
-
-  // Initial load
-  document.addEventListener('DOMContentLoaded', initSearch);
-  // Re-init after every Astro client-side navigation (View Transitions)
-  document.addEventListener('astro:page-load', initSearch);
+  });
 </script>
+
+<style>
+  #search-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    grid-column: 1/-1;
+    min-width: 0;
+    gap: .5rem;
+    padding-inline: .75rem;
+    background: var(--va-surface);
+    color: var(--va-muted);
+    border: 1px solid var(--va-control);
+    border-radius: .5rem;
+  }
+  @media (min-width: 42rem) {
+    #search-wrapper { grid-column: 2; width: 100%; max-width: 32rem; justify-self: center; }
+  }
+  #search-wrapper:focus-within { outline: 2px solid var(--va-focus); outline-offset: 3px; }
+  input { flex: 1; min-width: 0; color: var(--va-text); background: transparent; }
+  #search-input:focus { outline: none; }
+  input::placeholder { color: var(--va-muted); }
+  input::-webkit-search-cancel-button { display: none; }
+  button { color: var(--va-focus); }
+  kbd { font-size: .875rem; white-space: nowrap; display: none; }
+  @media (min-width: 48rem) { button[hidden] + kbd { display: block; } }
+  .popover { inset: calc(100% + .5rem) -1px auto; padding: .5rem; }
+  [role=status] { font-size: .875rem; padding: .25rem .5rem; }
+  #search-results :global(a) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .25rem .5rem;
+    padding: .625rem;
+    border-radius: .375rem;
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+  }
+  #search-results :global(strong) { font-family: var(--mono); color: var(--va-text); }
+  #search-results :global(mark) { background: var(--va-focus); color: #0b1220; }
+  #search-results :global(span) { color: var(--va-link); }
+  #search-results :global(p) { grid-column: 1/-1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #search-results :global(a:is(:hover, [aria-selected=true])) { background: var(--va-selected); box-shadow: inset 3px 0 var(--va-focus); }
+</style>

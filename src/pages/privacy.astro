@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/layout/Header.astro';
 import Footer from '../components/layout/Footer.astro';
+import { analyticsId } from '../lib/analytics';
 ---
 
 <BaseLayout 
@@ -10,18 +11,18 @@ import Footer from '../components/layout/Footer.astro';
 >
   <Header />
   
-  <main class="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+  <main id="contenido" class="legal shell" tabindex="-1">
     <div class="max-w-4xl mx-auto">
-      <article class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 md:p-12">
-        <h1 class="text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+      <article>
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4">
           Política de Privacidad
         </h1>
         
         <p class="text-sm text-gray-600 dark:text-gray-400 mb-8">
-          Última actualización: 11 de octubre de 2025
+          Última actualización: 18 de diciembre de 2026
         </p>
 
-        <div class="prose prose-lg dark:prose-invert max-w-none">
+        <div class="prose max-w-none">
           <section class="mb-8">
             <h2 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
               1. Introducción
@@ -59,12 +60,14 @@ import Footer from '../components/layout/Footer.astro';
               2.2 Cookies y Tecnologías Similares
             </h3>
             <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-              Utilizamos cookies y tecnologías similares para mejorar tu experiencia de navegación. Específicamente:
+              Guardamos en este navegador el tema, el grupo de comandos y los favoritos que elijas.
+              Estas preferencias usan almacenamiento local y no necesitan cookies.
             </p>
-            <ul class="list-disc list-inside text-gray-700 dark:text-gray-300 mb-4 space-y-2">
-              <li><strong>Cookies esenciales:</strong> Necesarias para el funcionamiento del sitio (por ejemplo, preferencias de tema oscuro/claro)</li>
-              <li><strong>Cookies de análisis:</strong> Utilizamos Google Analytics para entender cómo los usuarios interactúan con nuestro sitio</li>
-            </ul>
+            {analyticsId && (
+              <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                También guardamos tu decisión sobre las cookies de análisis. Puedes cambiarla desde «Configurar cookies» en el pie de página.
+              </p>
+            )}
           </section>
 
           <section class="mb-8">
@@ -87,21 +90,29 @@ import Footer from '../components/layout/Footer.astro';
             <h2 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
               4. Google Analytics
             </h2>
-            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-              Utilizamos Google Analytics, un servicio de análisis web proporcionado por Google, Inc. ("Google"). 
-              Google Analytics utiliza cookies para ayudarnos a analizar cómo los usuarios utilizan el sitio web.
-            </p>
-            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-              La información generada por la cookie sobre tu uso del sitio web (incluyendo tu dirección IP) 
-              será transmitida y almacenada por Google en servidores en Estados Unidos.
-            </p>
-            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
-              Para más información sobre cómo Google utiliza estos datos, visita: 
-              <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" 
-                 class="text-blue-600 dark:text-blue-400 hover:underline">
-                https://policies.google.com/privacy
-              </a>
-            </p>
+            {analyticsId ? (
+              <Fragment>
+                <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                  Si lo autorizas en «Configurar cookies», utilizamos Google Analytics, un servicio de análisis web proporcionado por Google, Inc. ("Google").
+                  Google Analytics utiliza cookies para ayudarnos a analizar cómo los usuarios utilizan el sitio web.
+                </p>
+                <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                  La información generada por la cookie sobre tu uso del sitio web (incluyendo tu dirección IP)
+                  será transmitida y almacenada por Google en servidores en Estados Unidos.
+                </p>
+                <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                  Para más información sobre cómo Google utiliza estos datos, visita:
+                  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"
+                     class="text-blue-600 dark:text-blue-400 hover:underline">
+                    https://policies.google.com/privacy
+                  </a>
+                </p>
+              </Fragment>
+            ) : (
+              <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Google Analytics está desactivado en esta versión. La aplicación no instala cookies de análisis.
+              </p>
+            )}
           </section>
 
           <section class="mb-8">
@@ -231,14 +242,3 @@ import Footer from '../components/layout/Footer.astro';
 
   <Footer />
 </BaseLayout>
-
-<style>
-  .prose h2 {
-    scroll-margin-top: 6rem;
-  }
-  
-  .prose h3 {
-    scroll-margin-top: 6rem;
-  }
-</style>
-

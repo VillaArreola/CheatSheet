@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import GoogleAnalytics from '../components/analytics/GoogleAnalytics.astro';
 import CookieBanner from '../components/ui/CookieBanner.astro';
+import { analyticsId } from '../lib/analytics';
 import { ClientRouter } from 'astro:transitions';
 
 interface Props {
@@ -14,12 +15,12 @@ interface Props {
 const { 
   title, 
   description = "Tu guía completa de comandos de seguridad y hacking ético. Documentación actualizada desde Notion con las mejores prácticas para pentesting, CTF y seguridad informática.",
-  image = "/og-image.jpg",
-  canonical = Astro.url.href
+  image = '/img/CHSH.png',
+  canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.site).href
 } = Astro.props;
 ---
 
-<html lang="es">
+<html lang="es" class="dark theme-vault" transition:animate="none">
   <head>
     <meta charset="utf-8" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -51,7 +52,7 @@ const {
     <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL(image, Astro.url)} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
     <meta property="og:site_name" content="TechSec Cheatsheet" />
     <meta property="og:locale" content="es_ES" />
     
@@ -60,90 +61,63 @@ const {
     <meta property="twitter:url" content={canonical} />
     <meta property="twitter:title" content={title} />
     <meta property="twitter:description" content={description} />
-    <meta property="twitter:image" content={new URL(image, Astro.url)} />
+    <meta property="twitter:image" content={new URL(image, Astro.site)} />
     <meta property="twitter:creator" content="@VillaArreola" />
     
     <!-- Additional Meta Tags -->
     <meta name="keywords" content="hacking ético, pentesting, comandos linux, seguridad informática, CTF, cheatsheet, comandos terminal, cybersecurity" />
     <meta name="theme-color" content="#3B82F6" />
     <meta name="msapplication-TileColor" content="#3B82F6" />
-    <ClientRouter />
+    <ClientRouter fallback="swap" />
     
-    <GoogleAnalytics />
+    {analyticsId && <GoogleAnalytics />}
+    <script is:inline>
+      // Apply before paint, even when the OS prefers light colors.
+      try {
+        if (localStorage.getItem('theme-mode') === 'black') {
+          document.documentElement.classList.replace('theme-vault', 'theme-black');
+        }
+      } catch { /* Vault is the static default. */ }
+    </script>
     <script>
-      // Prevenir flash inicial y exponer funciones globales de tema antes del render
-      (function() {
-        const STORAGE_KEY = 'theme-mode';
-        const VALID_MODES = ['black', 'vault'];
+      let mode = document.documentElement.classList.contains('theme-black') ? 'black' : 'vault';
 
-        const applyThemeMode = (mode: string) => {
-          const normalizedMode = VALID_MODES.includes(mode) ? mode : 'vault';
-          const root = document.documentElement;
-
-          root.classList.remove('dark', 'theme-black', 'theme-vault');
-
-          root.classList.add('dark');
-          if (normalizedMode === 'black') {
-            root.classList.add('theme-black');
-          } else {
-            root.classList.add('theme-vault');
-          }
-
-          localStorage.setItem(STORAGE_KEY, normalizedMode);
-          window.dispatchEvent(new CustomEvent('themeModeChanged', { detail: { mode: normalizedMode } }));
-        };
-
-        const getCurrentMode = () => {
-          const savedThemeMode = localStorage.getItem(STORAGE_KEY);
-          if (savedThemeMode && VALID_MODES.includes(savedThemeMode)) return savedThemeMode;
-          return 'vault';
-        };
-
-        applyThemeMode(getCurrentMode());
-
-        // Propagar clases de tema al documento entrante ANTES del swap de View Transitions
-        // Evita el flash blanco cuando ClientRouter navega entre páginas
-        document.addEventListener('astro:before-swap', (e: any) => {
-          const mode = getCurrentMode();
-          const root = e.newDocument.documentElement;
-          root.classList.remove('dark', 'theme-black', 'theme-vault');
-          root.classList.add('dark');
-          root.classList.add(mode === 'black' ? 'theme-black' : 'theme-vault');
+      function applyTheme(root: HTMLElement) {
+        root.classList.toggle('theme-black', mode === 'black');
+        root.classList.toggle('theme-vault', mode === 'vault');
+        root.querySelectorAll<HTMLElement>('[data-theme-mode]').forEach(button => {
+          button.setAttribute('aria-pressed', String(mode === button.dataset.themeMode));
         });
+      }
 
-        // Exponer helpers globales
-        (window as any).__setThemeMode = (mode: string) => applyThemeMode(mode);
-        (window as any).__getThemeMode = () => getCurrentMode();
-        (window as any).__toggleTheme = () => {
-          const current = getCurrentMode();
-          const next = current === 'vault' ? 'black' : 'vault';
-          applyThemeMode(next);
-        };
-
-        // Delegación: toggle ciclico y selector explicito
-        window.addEventListener('DOMContentLoaded', () => {
-          document.addEventListener('click', (ev) => {
-            const target = ev.target as HTMLElement;
-            if (!target || typeof target.closest !== 'function') return;
-
-            const toggleButton = target.closest('#dark-mode-toggle');
-            if (toggleButton) {
-              (window as any).__toggleTheme();
-              return;
-            }
-
-            const modeButton = target.closest('[data-theme-mode]') as HTMLElement | null;
-            if (modeButton?.dataset?.themeMode) {
-              (window as any).__setThemeMode(modeButton.dataset.themeMode);
-              return;
-            }
-          });
-        });
-      })();
+      applyTheme(document.documentElement);
+      document.addEventListener('astro:before-swap', event => applyTheme(event.newDocument.documentElement));
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const modal = document.querySelector('dialog:modal');
+        if (!modal) return;
+        const controls = Array.from(modal.querySelectorAll<HTMLElement>('button:enabled, input:enabled, select:enabled, a[href]'))
+          .filter(control => control.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      });
+      document.addEventListener('click', event => {
+        const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-theme-mode]');
+        if (!button) return;
+        mode = button.dataset.themeMode === 'black' ? 'black' : 'vault';
+        applyTheme(document.documentElement);
+        try { localStorage.setItem('theme-mode', mode); } catch { /* Session only. */ }
+        window.dispatchEvent(new CustomEvent('themeModeChanged', { detail: { mode } }));
+      });
     </script>
   </head>
-  <body class="site-bg min-h-screen text-slate-900 dark:text-slate-100 transition-colors duration-200">
+  <body class="min-h-screen">
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
     <slot />
-    <CookieBanner />
+    {analyticsId && <CookieBanner />}
   </body>
 </html>

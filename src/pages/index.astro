@@ -2,367 +2,40 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/layout/Header.astro';
 import Footer from '../components/layout/Footer.astro';
+import Groups from '../components/command/Groups.astro';
+import CommandRows from '../components/command/CommandRows.astro';
+import Icon from '../components/ui/Icon.astro';
 import { commands } from '../data/generated/commands';
 
-const totalCommands = commands.length;
-const totalCategories = new Set(commands.map((cmd) => cmd.category)).size;
-
-const categoryCounts = commands.reduce<Record<string, number>>((acc, c) => {
-  acc[c.category] = (acc[c.category] || 0) + 1;
-  return acc;
-}, {});
-const dataCategories = Object.entries(categoryCounts)
-  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
-  .map(([id, count]) => ({ id, label: id, count }));
+const totalCategories = new Set(commands.map(cmd => cmd.category)).size;
 ---
 
 <BaseLayout
   title="TechSec Cheatsheet - Dashboard"
-  description="Explora categorias y comandos desde un dashboard unificado."
+  description="Busca comandos por nombre, categoría o etiqueta. Consulta la sintaxis, copia ejemplos y guarda tus favoritos."
 >
   <Header />
-
-  <div class="px-3 lg:px-4 py-3 lg:py-4 min-h-[calc(100dvh-var(--header-h))]">
-    <div class="lg:hidden mb-3 flex justify-end">
-      <button id="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Abrir navegación" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/85 dark:bg-slate-800/85 border border-slate-200/80 dark:border-slate-700/80 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-700 transition-colors">
-        <span aria-hidden="true">☰</span>
-        Explorar
-      </button>
+  <main id="contenido" class="shell catalog" tabindex="-1">
+    <Groups />
+    <div class="catalog-title">
+      <h1><Icon name="prompt" size={32} /> TechSec Cheatsheet</h1>
+      <p class="totals">
+        <span>{commands.length} comandos</span>
+        <span>{totalCategories} categorías</span>
+        <span><span id="favorites-counter" data-favorites-count>0</span> favoritos</span>
+      </p>
     </div>
-
-    <div class="flex gap-3 lg:gap-4 h-[calc(100dvh-var(--header-h)-2rem)]">
-      <aside class="hidden lg:flex w-44 glass-panel rounded-2xl p-3 h-full z-20 overflow-y-auto">
-        <nav id="nav-rail-desktop" class="w-full flex flex-col gap-1"></nav>
-      </aside>
-
-      <aside class="hidden lg:flex w-[20rem] glass-panel rounded-2xl h-full z-20 flex-col overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-200/70 dark:border-slate-700/70">
-          <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Explorador</p>
-          <h3 id="explorer-title-desktop" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Todas</h3>
-        </div>
-        <div id="explorer-content-desktop" class="p-3 overflow-y-auto"></div>
-      </aside>
-
-      <main class="flex-1 glass-panel rounded-2xl h-full overflow-y-auto">
-        <div class="max-w-4xl mx-auto p-5 lg:p-8 pb-20">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400 mb-3">Dashboard</p>
-          <h1 class="text-4xl sm:text-5xl font-black text-slate-900 dark:text-slate-100 mb-3">TechSec Cheatsheet</h1>
-          <p class="text-slate-600 dark:text-slate-300 text-lg max-w-3xl mb-8">
-            Bienvenido. Usa el explorador lateral para navegar por grupos, categorias y comandos.
-            Mantienes rutas directas por slug como <code class="font-mono">/dnsrecon</code>, <code class="font-mono">/curl</code> o <code class="font-mono">/zsh</code>.
-          </p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-            <div class="surface-elevated p-5">
-              <p class="text-xs uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 mb-1">Comandos</p>
-              <p class="text-3xl font-extrabold text-sky-700 dark:text-sky-300">{totalCommands}</p>
-            </div>
-            <div class="surface-elevated p-5">
-              <p class="text-xs uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 mb-1">Categorias</p>
-              <p class="text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">{totalCategories}</p>
-            </div>
-            <div class="surface-elevated p-5">
-              <p class="text-xs uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 mb-1">Favoritos</p>
-              <p id="favorites-counter" class="text-3xl font-extrabold text-amber-600 dark:text-amber-300">0</p>
-            </div>
-          </div>
-
-          <div class="surface-elevated p-6">
-            <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-3">Flujo recomendado</h2>
-            <ol class="space-y-2 text-slate-600 dark:text-slate-300 list-decimal list-inside">
-              <li>Elige una categoría en la barra lateral (o Todas para verlas juntas).</li>
-              <li>Selecciona un comando del panel explorador.</li>
-              <li>Marca tus favoritos con la estrella para acceder rápido.</li>
-            </ol>
-          </div>
-        </div>
-      </main>
-    </div>
-  </div>
-
-  <div id="mobile-nav-overlay" class="lg:hidden fixed inset-0 bg-slate-950/50 opacity-0 pointer-events-none transition-opacity duration-200 z-40"></div>
-  <aside id="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Navegación" class="lg:hidden fixed top-[var(--header-h)] left-0 w-[95vw] max-w-[520px] h-[calc(100vh-var(--header-h))] glass-panel border-r border-slate-200/70 dark:border-slate-700/70 z-50 transform -translate-x-full transition-transform duration-250">
-    <div class="h-full flex">
-      <div class="w-40 border-r border-slate-200/70 dark:border-slate-700/70 p-3 overflow-y-auto">
-        <nav id="nav-rail-mobile" class="w-full flex flex-col gap-1"></nav>
+    <details class="guide">
+      <summary class="inline-control"><Icon name="help" size={18} /> Ayuda</summary>
+      <div>
+        <p>Busca por nombre, categoría o etiqueta con <kbd>Ctrl K</kbd> o <kbd>⌘ K</kbd>.
+          Usa las flechas y pulsa Enter para abrir una ficha.</p>
+        <p>Elige un grupo para filtrar los comandos. Marca la estrella para guardarlos en Favoritos.</p>
+        <p>Abre <a href="/dnsrecon">/dnsrecon</a>, <a href="/ls">/ls</a> o <a href="/zsh">/zsh</a>
+          y pulsa Copiar para llevarte la sintaxis al portapapeles.</p>
       </div>
-      <div class="flex-1 flex flex-col min-w-0">
-        <div class="px-4 py-3 border-b border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Explorador</p>
-            <h3 id="explorer-title-mobile" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">Todas</h3>
-          </div>
-          <button id="mobile-nav-close" class="w-9 h-9 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">✕</button>
-        </div>
-        <div id="explorer-content-mobile" class="p-3 overflow-y-auto"></div>
-      </div>
-    </div>
-  </aside>
-
+    </details>
+    <CommandRows />
+  </main>
   <Footer />
 </BaseLayout>
-
-<script define:vars={{ commands, dataCategories }}>
-const railGroups = [
-  { id: 'all', label: 'Todas', icon: 'all', kind: 'static' },
-  { id: 'favorites', label: 'Favoritos', icon: 'favorites', kind: 'static' },
-  ...dataCategories.map((c) => ({ id: c.id, label: c.label, count: c.count, kind: 'dynamic' })),
-];
-
-const railIcons = {
-  all: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
-  favorites: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3.75l2.55 5.16 5.7.83-4.12 4.02.97 5.68L12 16.8l-5.1 2.64.98-5.68-4.13-4.02 5.71-.83L12 3.75z" stroke-linejoin="round"/></svg>',
-  config: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" stroke-linecap="round"/></svg>',
-  osint: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.5 15.5l5 5" stroke-linecap="round"/></svg>',
-  linux: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  escan: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
-  cifrado: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>',
-  redes: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.5 7.7l3.5 8.5M16.5 7.7l-3.5 8.5M8.2 6h7.6"/></svg>',
-  general: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 4h12a2 2 0 012 2v15H7a2 2 0 01-2-2V4z"/><path d="M5 19a2 2 0 012-2h12"/></svg>',
-  dns: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 4 6 4 9s-1.5 6.3-4 9c-2.5-2.7-4-6-4-9s1.5-6.3 4-9z"/></svg>',
-  tag: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/></svg>',
-};
-
-const state = {
-  group: 'all',
-};
-
-const favoritesKey = 'cheatsheet-favorites-v1';
-const navStateKey = 'cheatsheet-nav-state-v1';
-
-function slugify(value) {
-  return value.toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9]/g, '');
-}
-
-function getFavorites() {
-  try {
-    const raw = localStorage.getItem(favoritesKey);
-    return new Set(raw ? JSON.parse(raw) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveFavorites(favorites) {
-  localStorage.setItem(favoritesKey, JSON.stringify(Array.from(favorites)));
-  const counter = document.getElementById('favorites-counter');
-  if (counter) counter.textContent = `${favorites.size}`;
-}
-
-function loadNavState() {
-  try {
-    const raw = localStorage.getItem(navStateKey);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveNavState() {
-  localStorage.setItem(navStateKey, JSON.stringify({
-    group: state.group,
-  }));
-}
-
-function commandInGroup(cmd, groupId, favorites) {
-  if (groupId === 'all') return true;
-  if (groupId === 'favorites') return favorites.has(cmd.id);
-  return cmd.category === groupId;
-}
-
-function getGroupCommands(groupId, favorites) {
-  return commands.filter((cmd) => commandInGroup(cmd, groupId, favorites));
-}
-
-function renderRail(targetId, favorites) {
-  const target = document.getElementById(targetId);
-  if (!target) return;
-
-  const currentMode = (window.__getThemeMode && window.__getThemeMode()) || 'vault';
-  const themeControls = `
-    <div class="mt-auto pt-3 flex items-center justify-center gap-2 border-t border-slate-200/60 dark:border-slate-700/60">
-      <button type="button" data-theme-mode="vault" class="w-5 h-5 rounded-full cursor-pointer opacity-${currentMode === 'vault' ? '100' : '40'} hover:opacity-100" style="background:linear-gradient(145deg,#0f172a,#1e3a8a)" title="Blue" aria-label="Blue"></button>
-      <button type="button" data-theme-mode="black" class="w-5 h-5 rounded-full border border-slate-600 cursor-pointer opacity-${currentMode === 'black' ? '100' : '40'} hover:opacity-100" style="background:#050505" title="Dark" aria-label="Dark"></button>
-    </div>
-  `;
-
-  let firstDynamicSeen = false;
-  const buttons = railGroups.map((group) => {
-    const active = state.group === group.id;
-    const baseCls = 'w-full flex items-center gap-2 px-2.5 py-2 rounded-lg transition-colors text-sm text-left';
-    const activeCls = active
-      ? 'bg-sky-600 text-white shadow-sm shadow-sky-500/20'
-      : 'text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-700/70';
-
-    if (group.kind === 'static') {
-      const favCount = group.id === 'favorites' ? favorites.size : null;
-      return `
-        <button type="button" data-action="set-group" data-group="${group.id}" class="${baseCls} ${activeCls}" title="${group.label}" aria-label="${group.label}">
-          <span class="shrink-0">${railIcons[group.icon] || railIcons.all}</span>
-          <span class="flex-1 truncate font-semibold">${group.label}</span>
-          ${favCount !== null && favCount > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white/25 text-white' : 'bg-rose-500/90 text-white'}">${favCount}</span>` : ''}
-        </button>
-      `;
-    }
-
-    const divider = !firstDynamicSeen
-      ? '<div class="my-2 border-t border-slate-200/70 dark:border-slate-700/70"></div>'
-      : '';
-    firstDynamicSeen = true;
-    const countCls = active
-      ? 'bg-white/25 text-white'
-      : 'bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300';
-    const icon = railIcons[group.id.toLowerCase()] || railIcons.tag;
-    return `
-      ${divider}
-      <button type="button" data-action="set-group" data-group="${group.id}" class="${baseCls} ${activeCls}" title="${group.label}" aria-label="${group.label}">
-        <span class="shrink-0">${icon}</span>
-        <span class="flex-1 truncate">${group.label}</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${countCls}">${group.count}</span>
-      </button>
-    `;
-  });
-
-  target.innerHTML = `${buttons.join('')}${themeControls}`;
-}
-
-function renderExplorer(targetId, titleId, favorites) {
-  const target = document.getElementById(targetId);
-  const titleEl = document.getElementById(titleId);
-  if (!target || !titleEl) return;
-
-  const groupLabel = railGroups.find((item) => item.id === state.group)?.label || 'Todas';
-  titleEl.textContent = groupLabel;
-
-  const list = getGroupCommands(state.group, favorites)
-    .sort((a, b) => a.title.localeCompare(b.title, 'es'));
-
-  if (list.length === 0) {
-    target.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 p-2">No hay comandos en este grupo.</p>`;
-    return;
-  }
-
-  target.innerHTML = list.map((cmd) => {
-    const cmdSlug = slugify(cmd.title);
-    const isFavorite = favorites.has(cmd.id);
-    return `<a href="/${cmdSlug}" data-action="open-command" data-command="${cmdSlug}" class="w-full mb-2 px-3 py-3 rounded-xl border text-left flex items-center justify-between transition-all bg-white/80 dark:bg-slate-800/75 border-slate-200/70 dark:border-slate-700/70 hover:bg-sky-50 dark:hover:bg-slate-700"><div><p class="font-semibold text-sm text-slate-800 dark:text-slate-100">${cmd.title}</p>${cmd.description ? `<p class=\"text-xs mt-1 text-slate-500 dark:text-slate-400 line-clamp-1\">${cmd.description}</p>` : ''}</div><span data-action="toggle-favorite" data-id="${cmd.id}" class="ml-3 text-base ${isFavorite ? 'text-amber-500' : 'text-slate-400'}" title="Favorito">★</span></a>`;
-  }).join('');
-}
-
-function renderAllNavigation() {
-  const favorites = getFavorites();
-  saveFavorites(favorites);
-  renderRail('nav-rail-desktop', favorites);
-  renderRail('nav-rail-mobile', favorites);
-  renderExplorer('explorer-content-desktop', 'explorer-title-desktop', favorites);
-  renderExplorer('explorer-content-mobile', 'explorer-title-mobile', favorites);
-}
-
-function openMobileDrawer() {
-  const drawer = document.getElementById('mobile-nav-drawer');
-  const overlay = document.getElementById('mobile-nav-overlay');
-  const toggle = document.getElementById('mobile-nav-toggle');
-  if (!drawer || !overlay) return;
-  drawer.classList.remove('-translate-x-full');
-  drawer.classList.add('translate-x-0');
-  overlay.classList.remove('opacity-0', 'pointer-events-none');
-  overlay.classList.add('opacity-100');
-  document.body.style.overflow = 'hidden';
-  toggle?.setAttribute('aria-expanded', 'true');
-}
-
-function closeMobileDrawer() {
-  const drawer = document.getElementById('mobile-nav-drawer');
-  const overlay = document.getElementById('mobile-nav-overlay');
-  const toggle = document.getElementById('mobile-nav-toggle');
-  if (!drawer || !overlay) return;
-  drawer.classList.add('-translate-x-full');
-  drawer.classList.remove('translate-x-0');
-  overlay.classList.add('opacity-0', 'pointer-events-none');
-  overlay.classList.remove('opacity-100');
-  document.body.style.overflow = '';
-  toggle?.setAttribute('aria-expanded', 'false');
-}
-
-function wireActions() {
-  if (window.__homeDashboardWired) return;
-  window.__homeDashboardWired = true;
-
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-
-    // Check toggle-favorite first: star is nested inside an open-command <a>
-    const favoriteEl = target.closest('[data-action="toggle-favorite"]');
-    if (favoriteEl instanceof HTMLElement) {
-      event.preventDefault();
-      event.stopPropagation();
-      const id = favoriteEl.dataset.id;
-      if (!id) return;
-      const favorites = getFavorites();
-      if (favorites.has(id)) favorites.delete(id);
-      else favorites.add(id);
-      saveFavorites(favorites);
-      renderAllNavigation();
-      return;
-    }
-
-    const actionEl = target.closest('[data-action]');
-    if (!(actionEl instanceof HTMLElement)) return;
-    const action = actionEl.dataset.action;
-
-    if (action === 'set-group') {
-      state.group = actionEl.dataset.group || 'all';
-      saveNavState();
-      renderAllNavigation();
-      return;
-    }
-
-    if (action === 'open-command') {
-      event.preventDefault();
-      const commandSlug = actionEl.dataset.command;
-      saveNavState();
-      if (commandSlug) {
-        window.location.href = `/${commandSlug}`;
-      }
-      return;
-    }
-  });
-
-}
-
-function initPage() {
-  // Guard: only run on the index page (favorites-counter is unique to this page)
-  if (!document.getElementById('favorites-counter')) return;
-
-  // Reset overflow in case mobile drawer was open during navigation
-  document.body.style.overflow = '';
-
-  const saved = loadNavState();
-  if (saved && railGroups.some((group) => group.id === saved.group)) {
-    state.group = saved.group;
-  }
-
-  renderAllNavigation();
-
-  // Reset wiring guard so handlers are correctly re-registered on each navigation
-  window.__homeDashboardWired = false;
-  wireActions();
-
-  const mobileToggle = document.getElementById('mobile-nav-toggle');
-  const mobileClose = document.getElementById('mobile-nav-close');
-  const mobileOverlay = document.getElementById('mobile-nav-overlay');
-  if (mobileToggle) mobileToggle.onclick = openMobileDrawer;
-  if (mobileClose) mobileClose.onclick = closeMobileDrawer;
-  if (mobileOverlay) mobileOverlay.onclick = closeMobileDrawer;
-
-  window.__homeThemeBound = false;
-  if (!window.__homeThemeBound) {
-    window.__homeThemeBound = true;
-    window.addEventListener('themeModeChanged', renderAllNavigation);
-  }
-}
-
-document.addEventListener('DOMContentLoaded', initPage);
-document.addEventListener('astro:page-load', initPage);
-</script>

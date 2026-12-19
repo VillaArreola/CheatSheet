@@ -1,6 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/layout/Header.astro';
+import Footer from '../components/layout/Footer.astro';
+import Groups from '../components/command/Groups.astro';
+import CommandRows from '../components/command/CommandRows.astro';
+import Favorite from '../components/command/Favorite.astro';
+import Icon from '../components/ui/Icon.astro';
 import { commands } from '../data/generated/commands';
 import fs from 'node:fs/promises';
 import { marked } from 'marked';
@@ -15,662 +20,118 @@ export async function getStaticPaths() {
 const { command } = Astro.props;
 const { slug } = Astro.params;
 
-function removeFrontmatter(content: string): string {
-  const lines = content.split('\n');
-  let inFrontmatter = false;
-  let frontmatterEndIndex = -1;
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].trim();
-    if (line === '---') {
-      if (!inFrontmatter) {
-        inFrontmatter = true;
-      } else {
-        frontmatterEndIndex = i;
-        break;
-      }
-    }
-  }
-
-  return frontmatterEndIndex !== -1 ? lines.slice(frontmatterEndIndex + 1).join('\n').trim() : content;
-}
-
-let markdownHtml = '<p class="text-rose-500 dark:text-rose-400">No se pudo cargar el contenido detallado.</p>';
+// Some generated syntax fields contain a Markdown heading instead of a command.
+const syntax = command.syntax && !/^###\s+\*\*/.test(command.syntax) ? command.syntax : command.command;
+let markdownHtml = '';
 try {
   const markdownPath = new URL(`../../public/comando/${slug}.md`, import.meta.url);
   const fileContent = await fs.readFile(markdownPath, 'utf-8');
-  const cleanMarkdown = removeFrontmatter(fileContent);
-  const parsed = marked.parse(cleanMarkdown);
-  markdownHtml = typeof parsed === 'string' ? parsed : await parsed;
+  const body = fileContent.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
+  let previous = 1;
+  const renderer = new marked.Renderer();
+  renderer.heading = function ({ tokens, depth }) {
+    const level = Math.min(depth + 1, previous + 1, 6);
+    previous = level;
+    return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+  };
+  markdownHtml = await marked.parse(body, { renderer });
 } catch (error) {
-  console.error(`Error loading markdown for ${slug}:`, error);
+  console.error('Error loading markdown for ' + slug, error);
 }
-
-const categoryBadgeClasses: Record<string, string> = {
-  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  green: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
-  red: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
-  orange: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-  indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
-  cyan: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300',
-  purple: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/30 dark:text-fuchsia-300',
-  gray: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
-};
-
-function getCategoryTone(category: string): keyof typeof categoryBadgeClasses {
-  const raw = category.toLowerCase();
-  if (raw.includes('linux') || raw.includes('python')) return 'green';
-  if (raw.includes('dns') || raw.includes('scan') || raw.includes('network')) return 'blue';
-  if (raw.includes('web') || raw.includes('http')) return 'orange';
-  if (raw.includes('security') || raw.includes('auth')) return 'red';
-  if (raw.includes('config') || raw.includes('system')) return 'indigo';
-  return 'gray';
-}
-
-const categoryTone = getCategoryTone(command.category);
-
-const categoryCounts = commands.reduce<Record<string, number>>((acc, c) => {
-  acc[c.category] = (acc[c.category] || 0) + 1;
-  return acc;
-}, {});
-const dataCategories = Object.entries(categoryCounts)
-  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
-  .map(([id, count]) => ({ id, label: id, count }));
 ---
-
 <BaseLayout
-  title={`${command.title} - TechSec Cheatsheet`}
-  description={command.description || `Guia completa del comando ${command.title}`}
+  title={command.title + ' - TechSec Cheatsheet'}
+  description={command.description || 'Guía completa del comando ' + command.title}
 >
   <Header />
-
-  <div class="px-3 lg:px-4 py-3 lg:py-4 h-[calc(100dvh-var(--header-h))] overflow-hidden">
-    <div class="lg:hidden mb-3 flex justify-end">
-      <button id="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Abrir navegación" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/85 dark:bg-slate-800/85 border border-slate-200/80 dark:border-slate-700/80 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-700 transition-colors">
-        <span aria-hidden="true">☰</span>
-        Explorar
-      </button>
-    </div>
-
-    <div class="flex gap-3 lg:gap-4 h-full">
-      <aside class="hidden lg:flex w-44 glass-panel rounded-2xl p-3 h-full z-20 overflow-y-auto">
-        <nav id="nav-rail-desktop" class="w-full flex flex-col gap-1"></nav>
-      </aside>
-
-      <aside class="hidden lg:flex w-[20rem] glass-panel rounded-2xl h-full z-20 flex-col overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-200/70 dark:border-slate-700/70">
-          <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Explorador</p>
-          <h3 id="explorer-title-desktop" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Todas</h3>
-        </div>
-        <div id="explorer-content-desktop" class="p-3 overflow-y-auto"></div>
-      </aside>
-
-      <main id="command-main-panel" class="flex-1 glass-panel rounded-2xl h-full overflow-y-auto">
-        <div class="max-w-4xl mx-auto p-4 sm:p-5 md:p-6 lg:p-8 pb-20">
-          <nav class="flex items-center gap-2 mb-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-            <span>Cheatsheet</span>
-            <span>/</span>
-            <span id="breadcrumb-category">{command.category}</span>
-            <span>/</span>
-            <span id="breadcrumb-command" class="text-sky-700 dark:text-sky-300">{command.title}</span>
-          </nav>
-
-          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-7">
-            <div>
-              <div class="flex items-center gap-3 mb-3">
-                <h1 id="command-title" class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-slate-100 font-mono break-all min-w-0">{command.title}</h1>
-                <span id="command-category-badge" class={`px-3 py-1 rounded-full text-xs font-semibold ${categoryBadgeClasses[categoryTone]}`}>
-                  {command.category}
-                </span>
-              </div>
-              <p id="command-description" class={`text-slate-600 dark:text-slate-300 text-lg max-w-2xl ${command.description ? '' : 'hidden'}`}>{command.description || ''}</p>
-            </div>
-          </div>
-
-          <section id="syntax-section" class={`mb-8 ${command.syntax ? '' : 'hidden'}`}>
-              <span class="text-[11px] uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400 font-semibold mb-2 block">Sintaxis</span>
-              <div class="relative group">
-                <div class="absolute -inset-0.5 bg-gradient-to-r from-sky-500 to-emerald-500 rounded-2xl blur opacity-20"></div>
-                <pre class="relative p-4 md:p-5 lg:p-6 pr-20 sm:pr-24 bg-slate-950 border border-slate-800 rounded-xl text-sm sm:text-base overflow-x-auto"><code id="syntax-code" class="text-emerald-400 font-mono">{command.syntax || ''}</code></pre>
-                <button
-                  id="copy-syntax-btn"
-                  class="absolute top-3 right-3 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors z-10"
-                >
-                  Copiar
-                </button>
-              </div>
-          </section>
-
-          <section class="surface-elevated p-4 sm:p-5 lg:p-6">
-            <div id="markdown-content" class="prose prose-slate dark:prose-invert max-w-none" set:html={markdownHtml}></div>
-          </section>
-
-          <div class="sticky bottom-4 mt-6 flex justify-end pointer-events-none">
-            <button id="detail-scroll-top" class="opacity-0 pointer-events-none w-10 h-10 rounded-full bg-sky-600 hover:bg-sky-700 text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5" title="Volver arriba" aria-label="Volver arriba">
-              <svg class="w-5 h-5 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <path d="M12 19V5M5 12l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
+  <div class="shell workspace">
+    <Groups />
+    <aside aria-label="Explorador de comandos">
+      <CommandRows current={slug} />
+    </aside>
+    <main id="contenido" tabindex="-1" data-group={command.category}>
+      <nav aria-label="Ruta de navegación" class="breadcrumb">
+        <a href="/">Cheatsheets</a>
+        <span aria-hidden="true">/</span>
+        <span class="category" id="command-category-badge"><Icon name={command.category} size={18} />{command.category}</span>
+      </nav>
+      <div class="command-heading">
+        <h1 id="command-title" class:list={{ 'long-title': command.title.trim().length > 16 }}>{command.title}</h1>
+        <Favorite {command} />
+      </div>
+      <p id="command-description">{command.description}</p>
+      {syntax && (
+        <section id="syntax-section">
+          <div class="syntax-bar">
+            <h2><Icon name="linux" /> Sintaxis</h2>
+            <button id="copy-syntax-btn" class="inline-control primary">
+              <Icon name="copy" size={17} /><span>Copiar</span>
             </button>
           </div>
-        </div>
-      </main>
-    </div>
+          <pre tabindex="0" aria-label="Sintaxis"><code id="syntax-code">{syntax}</code></pre>
+          <p id="copy-status" role="status"></p>
+        </section>
+      )}
+      {markdownHtml
+        ? <article id="markdown-content" set:html={markdownHtml} />
+        : <p role="alert">No se pudo cargar la ficha. Consulta el archivo original.</p>}
+      <a class="raw-link" href={'/comando/' + slug + '.md'} data-astro-reload>Ver Markdown</a>
+      <a id="detail-scroll-top" class="icon-button" href="#contenido" title="Volver arriba" aria-label="Volver arriba" hidden>
+        <Icon name="up" />
+      </a>
+    </main>
   </div>
-
-  <div id="mobile-nav-overlay" class="lg:hidden fixed inset-0 bg-slate-950/50 opacity-0 pointer-events-none transition-opacity duration-200 z-40"></div>
-  <aside id="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Navegación" class="lg:hidden fixed top-[var(--header-h)] left-0 w-[95vw] max-w-[520px] h-[calc(100vh-var(--header-h))] glass-panel border-r border-slate-200/70 dark:border-slate-700/70 z-50 transform -translate-x-full transition-transform duration-250">
-    <div class="h-full flex">
-      <div class="w-40 border-r border-slate-200/70 dark:border-slate-700/70 p-3 overflow-y-auto">
-        <nav id="nav-rail-mobile" class="w-full flex flex-col gap-1"></nav>
-      </div>
-      <div class="flex-1 flex flex-col min-w-0">
-        <div class="px-4 py-3 border-b border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Explorador</p>
-            <h3 id="explorer-title-mobile" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">Todas</h3>
-          </div>
-          <button id="mobile-nav-close" aria-label="Cerrar navegación" class="w-9 h-9 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"><span aria-hidden="true">✕</span></button>
-        </div>
-        <div id="explorer-content-mobile" class="p-3 overflow-y-auto"></div>
-      </div>
-    </div>
-  </aside>
-
+  <Footer />
 </BaseLayout>
 
 <script>
-  import { marked as _marked } from 'marked';
-  (window as any).__marked = _marked;
-</script>
-
-<script define:vars={{ slug, commands, dataCategories }}>
-
-let markedLib = null;
-
-const railGroups = [
-  { id: 'all', label: 'Todas', icon: 'all', kind: 'static' },
-  { id: 'favorites', label: 'Favoritos', icon: 'favorites', kind: 'static' },
-  ...dataCategories.map((c) => ({ id: c.id, label: c.label, count: c.count, kind: 'dynamic' })),
-];
-
-const railIcons = {
-  all: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
-  favorites: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3.75l2.55 5.16 5.7.83-4.12 4.02.97 5.68L12 16.8l-5.1 2.64.98-5.68-4.13-4.02 5.71-.83L12 3.75z" stroke-linejoin="round"/></svg>',
-  config: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" stroke-linecap="round"/></svg>',
-  osint: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.5 15.5l5 5" stroke-linecap="round"/></svg>',
-  linux: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  escan: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
-  cifrado: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>',
-  redes: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.5 7.7l3.5 8.5M16.5 7.7l-3.5 8.5M8.2 6h7.6"/></svg>',
-  general: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 4h12a2 2 0 012 2v15H7a2 2 0 01-2-2V4z"/><path d="M5 19a2 2 0 012-2h12"/></svg>',
-  dns: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 4 6 4 9s-1.5 6.3-4 9c-2.5-2.7-4-6-4-9s1.5-6.3 4-9z"/></svg>',
-  tag: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/></svg>',
-};
-
-const state = {
-  group: 'all',
-  currentSlug: slug,
-  currentCommand: null,
-};
-
-const markdownCache = new Map();
-
-const favoritesKey = 'cheatsheet-favorites-v1';
-const navStateKey = 'cheatsheet-nav-state-v1';
-
-function getFavorites() {
-  try {
-    const raw = localStorage.getItem(favoritesKey);
-    return new Set(raw ? JSON.parse(raw) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveFavorites(favorites) {
-  localStorage.setItem(favoritesKey, JSON.stringify(Array.from(favorites)));
-}
-
-function loadNavState() {
-  try {
-    const raw = localStorage.getItem(navStateKey);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveNavState() {
-  localStorage.setItem(navStateKey, JSON.stringify({
-    group: state.group,
-  }));
-}
-
-function slugify(value) {
-  return value.toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9]/g, '');
-}
-
-function commandInGroup(cmd, groupId, favorites) {
-  if (groupId === 'all') return true;
-  if (groupId === 'favorites') return favorites.has(cmd.id);
-  return cmd.category === groupId;
-}
-
-function getGroupCommands(groupId, favorites) {
-  return commands.filter((cmd) => commandInGroup(cmd, groupId, favorites));
-}
-
-function renderRail(targetId, favorites) {
-  const target = document.getElementById(targetId);
-  if (!target) return;
-
-  const currentMode = (window.__getThemeMode && window.__getThemeMode()) || 'vault';
-  const themeControls = `
-    <div class="mt-auto pt-3 flex items-center justify-center gap-2 border-t border-slate-200/60 dark:border-slate-700/60">
-      <button type="button" data-theme-mode="vault" class="w-5 h-5 rounded-full cursor-pointer opacity-${currentMode === 'vault' ? '100' : '40'} hover:opacity-100" style="background:linear-gradient(145deg,#0f172a,#1e3a8a)" title="Blue" aria-label="Blue"></button>
-      <button type="button" data-theme-mode="black" class="w-5 h-5 rounded-full border border-slate-600 cursor-pointer opacity-${currentMode === 'black' ? '100' : '40'} hover:opacity-100" style="background:#050505" title="Dark" aria-label="Dark"></button>
-    </div>
-  `;
-
-  let firstDynamicSeen = false;
-  const buttons = railGroups.map((group) => {
-    const active = state.group === group.id;
-    const baseCls = 'w-full flex items-center gap-2 px-2.5 py-2 rounded-lg transition-colors text-sm text-left';
-    const activeCls = active
-      ? 'bg-sky-600 text-white shadow-sm shadow-sky-500/20'
-      : 'text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-700/70';
-
-    if (group.kind === 'static') {
-      const favCount = group.id === 'favorites' ? favorites.size : null;
-      return `
-        <button type="button" data-action="set-group" data-group="${group.id}" class="${baseCls} ${activeCls}" title="${group.label}" aria-label="${group.label}">
-          <span class="shrink-0">${railIcons[group.icon] || railIcons.all}</span>
-          <span class="flex-1 truncate font-semibold">${group.label}</span>
-          ${favCount !== null && favCount > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white/25 text-white' : 'bg-rose-500/90 text-white'}">${favCount}</span>` : ''}
-        </button>
-      `;
-    }
-
-    const divider = !firstDynamicSeen
-      ? '<div class="my-2 border-t border-slate-200/70 dark:border-slate-700/70"></div>'
-      : '';
-    firstDynamicSeen = true;
-    const countCls = active
-      ? 'bg-white/25 text-white'
-      : 'bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300';
-    const icon = railIcons[group.id.toLowerCase()] || railIcons.tag;
-    return `
-      ${divider}
-      <button type="button" data-action="set-group" data-group="${group.id}" class="${baseCls} ${activeCls}" title="${group.label}" aria-label="${group.label}">
-        <span class="shrink-0">${icon}</span>
-        <span class="flex-1 truncate">${group.label}</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${countCls}">${group.count}</span>
-      </button>
-    `;
+  // ClientRouter swaps the entire pre-rendered command and aborts superseded requests.
+  document.addEventListener('astro:before-preparation', event => {
+    const button = document.querySelector<HTMLButtonElement>('#copy-syntax-btn');
+    if (!button || event.from.pathname === event.to.pathname) return;
+    button.disabled = true;
+    button.querySelector('span')!.textContent = 'Cargando…';
   });
 
-  target.innerHTML = `${buttons.join('')}${themeControls}`;
-}
-
-function renderExplorer(targetId, titleId, favorites) {
-  const target = document.getElementById(targetId);
-  const titleEl = document.getElementById(titleId);
-  if (!target || !titleEl) return;
-
-  const groupLabel = railGroups.find((item) => item.id === state.group)?.label || 'Todas';
-  titleEl.textContent = groupLabel;
-
-  const list = getGroupCommands(state.group, favorites)
-    .sort((a, b) => a.title.localeCompare(b.title, 'es'));
-
-  if (list.length === 0) {
-    target.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 p-2">No hay comandos en este grupo.</p>`;
-    return;
-  }
-
-  target.innerHTML = list
-    .map((cmd) => {
-      const cmdSlug = slugify(cmd.title);
-      const isCurrent = cmdSlug === state.currentSlug;
-      const isFavorite = favorites.has(cmd.id);
-      return `
-        <button
-          type="button"
-          data-action="open-command"
-          data-command="${cmdSlug}"
-          class="w-full mb-2 px-3 py-3 rounded-xl border text-left flex items-center justify-between transition-all ${isCurrent ? 'bg-sky-600 text-white border-sky-600 shadow-lg shadow-sky-500/25' : 'bg-white/80 dark:bg-slate-800/75 border-slate-200/70 dark:border-slate-700/70 hover:bg-sky-50 dark:hover:bg-slate-700'}"
-        >
-          <div>
-            <p class="font-semibold text-sm ${isCurrent ? 'text-white' : 'text-slate-800 dark:text-slate-100'}">${cmd.title}</p>
-            ${cmd.description ? `<p class="text-xs mt-1 ${isCurrent ? 'text-sky-100' : 'text-slate-500 dark:text-slate-400'} line-clamp-1">${cmd.description}</p>` : ''}
-          </div>
-          <span
-            data-action="toggle-favorite"
-            data-id="${cmd.id}"
-            class="ml-3 text-base ${isCurrent ? 'text-amber-200' : isFavorite ? 'text-amber-500' : 'text-slate-400'}"
-            title="Favorito"
-          >★</span>
-        </button>
-      `;
-    })
-    .join('');
-}
-
-function getCommandBySlug(commandSlug) {
-  return commands.find((item) => slugify(item.title) === commandSlug) || null;
-}
-
-function getCategoryToneClass(category) {
-  const raw = (category || '').toLowerCase();
-  const tone = raw.includes('linux') || raw.includes('python')
-    ? 'green'
-    : raw.includes('dns') || raw.includes('scan') || raw.includes('network')
-      ? 'blue'
-      : raw.includes('web') || raw.includes('http')
-        ? 'orange'
-        : raw.includes('security') || raw.includes('auth')
-          ? 'red'
-          : raw.includes('config') || raw.includes('system')
-            ? 'indigo'
-            : 'gray';
-
-  const map = {
-    blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-    green: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
-    red: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
-    orange: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-    indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
-    gray: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
-  };
-
-  return map[tone] || map.gray;
-}
-
-function updateCommandMeta(commandItem) {
-  const title = document.getElementById('command-title');
-  const badge = document.getElementById('command-category-badge');
-  const desc = document.getElementById('command-description');
-  const syntaxSection = document.getElementById('syntax-section');
-  const syntaxCode = document.getElementById('syntax-code');
-  const breadcrumbCategory = document.getElementById('breadcrumb-category');
-  const breadcrumbCommand = document.getElementById('breadcrumb-command');
-
-  if (title) title.textContent = commandItem.title;
-  if (breadcrumbCategory) breadcrumbCategory.textContent = commandItem.category || 'General';
-  if (breadcrumbCommand) breadcrumbCommand.textContent = commandItem.title;
-
-  if (badge) {
-    badge.textContent = commandItem.category || 'General';
-    badge.className = `px-3 py-1 rounded-full text-xs font-semibold ${getCategoryToneClass(commandItem.category || '')}`;
-  }
-
-  if (desc) {
-    const value = commandItem.description || '';
-    desc.textContent = value;
-    if (value) {
-      desc.classList.remove('hidden');
-    } else {
-      desc.classList.add('hidden');
-    }
-  }
-
-  if (syntaxSection && syntaxCode) {
-    const syntax = commandItem.syntax || commandItem.command || '';
-    syntaxCode.textContent = syntax;
-    if (syntax) {
-      syntaxSection.classList.remove('hidden');
-    } else {
-      syntaxSection.classList.add('hidden');
-    }
-  }
-
-  document.title = `${commandItem.title} - TechSec Cheatsheet`;
-}
-
-function removeFrontmatter(content) {
-  const lines = content.split('\n');
-  let inFrontmatter = false;
-  let frontmatterEndIndex = -1;
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].trim();
-    if (line === '---') {
-      if (!inFrontmatter) {
-        inFrontmatter = true;
-      } else {
-        frontmatterEndIndex = i;
-        break;
-      }
-    }
-  }
-
-  return frontmatterEndIndex !== -1 ? lines.slice(frontmatterEndIndex + 1).join('\n').trim() : content;
-}
-
-function getMarked() {
-  if (!markedLib) {
-    markedLib = window.__marked;
-  }
-  return markedLib;
-}
-
-async function getMarkdownHtmlForSlug(commandSlug) {
-  if (markdownCache.has(commandSlug)) {
-    return markdownCache.get(commandSlug);
-  }
-
-  const response = await fetch(`/comando/${commandSlug}.md`);
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
-  const rawContent = await response.text();
-  const cleanMarkdown = removeFrontmatter(rawContent);
-  const marked = getMarked();
-  const parsed = marked.parse(cleanMarkdown);
-  const html = typeof parsed === 'string' ? parsed : await parsed;
-  markdownCache.set(commandSlug, html);
-  return html;
-}
-
-async function selectCommand(commandSlug, pushHistory = true) {
-  const commandItem = getCommandBySlug(commandSlug);
-  if (!commandItem) return;
-
-  const markdownContent = document.getElementById('markdown-content');
-  if (!markdownContent) return;
-
-  state.currentSlug = commandSlug;
-  state.currentCommand = commandItem;
-  renderAllNavigation();
-  updateCommandMeta(commandItem);
-  closeMobileDrawer();
-
-  markdownContent.classList.add('opacity-60', 'transition-opacity', 'duration-150');
-  try {
-    const html = await getMarkdownHtmlForSlug(commandSlug);
-    markdownContent.innerHTML = html;
-  } catch (error) {
-    markdownContent.innerHTML = '<p class="text-rose-500 dark:text-rose-400">No se pudo cargar el contenido detallado.</p>';
-    console.error(error);
-  }
-  markdownContent.classList.remove('opacity-60');
-
-  if (pushHistory) {
-    history.pushState({ slug: commandSlug }, '', `/${commandSlug}`);
-  }
-
-  saveNavState();
-}
-
-function renderAllNavigation() {
-  const favorites = getFavorites();
-  renderRail('nav-rail-desktop', favorites);
-  renderRail('nav-rail-mobile', favorites);
-  renderExplorer('explorer-content-desktop', 'explorer-title-desktop', favorites);
-  renderExplorer('explorer-content-mobile', 'explorer-title-mobile', favorites);
-}
-
-function wireActions() {
-  if (window.__slugDashboardActionsWired) return;
-  window.__slugDashboardActionsWired = true;
-
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-
-    // Check toggle-favorite first: star is nested inside an open-command <button>
-    const favoriteEl = target.closest('[data-action="toggle-favorite"]');
-    if (favoriteEl instanceof HTMLElement) {
-      event.preventDefault();
-      event.stopPropagation();
-      const id = favoriteEl.dataset.id;
-      if (!id) return;
-      const favorites = getFavorites();
-      if (favorites.has(id)) {
-        favorites.delete(id);
-      } else {
-        favorites.add(id);
-      }
-      saveFavorites(favorites);
-      renderAllNavigation();
-      return;
-    }
-
-    const actionEl = target.closest('[data-action]');
-    if (!(actionEl instanceof HTMLElement)) return;
-
-    const action = actionEl.dataset.action;
-
-    if (action === 'set-group') {
-      state.group = actionEl.dataset.group || 'all';
-      saveNavState();
-      renderAllNavigation();
-      return;
-    }
-
-    if (action === 'open-command') {
-      const commandSlug = actionEl.dataset.command;
-      if (commandSlug) {
-        if (commandSlug !== state.currentSlug) {
-          selectCommand(commandSlug, true);
-        } else {
-          closeMobileDrawer();
-        }
-      }
-      return;
-    }
+  const topObserver = new IntersectionObserver(([entry]) => {
+    const link = document.getElementById('detail-scroll-top');
+    if (link) link.hidden = entry.isIntersecting;
   });
-
-}
-
-function openMobileDrawer() {
-  const drawer = document.getElementById('mobile-nav-drawer');
-  const overlay = document.getElementById('mobile-nav-overlay');
-  const toggle = document.getElementById('mobile-nav-toggle');
-  if (!drawer || !overlay) return;
-  drawer.classList.remove('-translate-x-full');
-  drawer.classList.add('translate-x-0');
-  overlay.classList.remove('opacity-0', 'pointer-events-none');
-  overlay.classList.add('opacity-100');
-  document.body.style.overflow = 'hidden';
-  toggle?.setAttribute('aria-expanded', 'true');
-}
-
-function closeMobileDrawer() {
-  const drawer = document.getElementById('mobile-nav-drawer');
-  const overlay = document.getElementById('mobile-nav-overlay');
-  const toggle = document.getElementById('mobile-nav-toggle');
-  if (!drawer || !overlay) return;
-  drawer.classList.add('-translate-x-full');
-  drawer.classList.remove('translate-x-0');
-  overlay.classList.add('opacity-0', 'pointer-events-none');
-  overlay.classList.remove('opacity-100');
-  document.body.style.overflow = '';
-  toggle?.setAttribute('aria-expanded', 'false');
-}
-
-function initCopySyntax() {
-  const button = document.getElementById('copy-syntax-btn');
-  if (!button) return;
-  button.onclick = () => {
-    const syntax = state.currentCommand?.syntax || state.currentCommand?.command || '';
-    if (!syntax) return;
-    navigator.clipboard.writeText(syntax).then(() => {
-      button.textContent = 'Copiado';
-      setTimeout(() => {
-        button.textContent = 'Copiar';
-      }, 1800);
+  document.addEventListener('astro:page-load', () => {
+    topObserver.disconnect();
+    const heading = document.getElementById('command-title');
+    if (!heading) return;
+    topObserver.observe(heading);
+    document.querySelectorAll<HTMLElement>('#markdown-content pre, #markdown-content table').forEach(block => {
+      block.tabIndex = 0;
     });
-  };
-}
-
-function initPage() {
-  const saved = loadNavState();
-  const initialCommand = getCommandBySlug(state.currentSlug);
-
-  if (saved && railGroups.some((group) => group.id === saved.group)) {
-    state.group = saved.group;
-  } else if (initialCommand && railGroups.some((group) => group.id === initialCommand.category)) {
-    state.group = initialCommand.category;
-  }
-
-  if (initialCommand) {
-    state.currentCommand = initialCommand;
-    updateCommandMeta(initialCommand);
-  }
-
-  // Guard: only run on slug/command pages
-  if (!document.getElementById('command-main-panel')) return;
-
-  // Reset overflow in case mobile drawer was open during navigation
-  document.body.style.overflow = '';
-
-  saveNavState();
-  renderAllNavigation();
-
-  // Reset wiring guard so handlers are correctly re-registered on each navigation
-  window.__slugDashboardActionsWired = false;
-  wireActions();
-  initCopySyntax();
-
-  const mobileToggle = document.getElementById('mobile-nav-toggle');
-  const mobileClose = document.getElementById('mobile-nav-close');
-  const mobileOverlay = document.getElementById('mobile-nav-overlay');
-  const detailScrollTop = document.getElementById('detail-scroll-top');
-  const commandPanel = document.getElementById('command-main-panel');
-  if (mobileToggle) mobileToggle.onclick = openMobileDrawer;
-  if (mobileClose) mobileClose.onclick = closeMobileDrawer;
-  if (mobileOverlay) mobileOverlay.onclick = closeMobileDrawer;
-  if (detailScrollTop && commandPanel) {
-    detailScrollTop.onclick = () => {
-      commandPanel.scrollTo({ top: 0, behavior: 'smooth' });
+    const button = document.querySelector<HTMLButtonElement>('#copy-syntax-btn');
+    const code = document.getElementById('syntax-code');
+    const status = document.getElementById('copy-status');
+    if (!button || !code || !status) return;
+    const label = button.querySelector('span')!;
+    let timeout: number;
+    button.onclick = async () => {
+      clearTimeout(timeout);
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        label.textContent = 'Copiado';
+        button.classList.add('copied');
+        status.textContent = 'Sintaxis copiada';
+        status.className = 'sr-only';
+        timeout = window.setTimeout(() => {
+          label.textContent = 'Copiar';
+          button.classList.remove('copied');
+          status.textContent = '';
+        }, 1800);
+      } catch {
+        if (!code.isConnected) return;
+        label.textContent = 'Copiar';
+        button.classList.remove('copied');
+        window.getSelection()?.selectAllChildren(code);
+        status.className = 'copy-error';
+        status.textContent = 'No se pudo copiar. Copia el texto seleccionado manualmente.';
+      }
     };
-    commandPanel.addEventListener('scroll', () => {
-      const visible = commandPanel.scrollTop > 120;
-      detailScrollTop.classList.toggle('opacity-0', !visible);
-      detailScrollTop.classList.toggle('pointer-events-none', !visible);
-      detailScrollTop.classList.toggle('pointer-events-auto', visible);
-    });
-  }
-
-  window.__slugThemeBound = false;
-  if (!window.__slugThemeBound) {
-    window.__slugThemeBound = true;
-    window.addEventListener('themeModeChanged', renderAllNavigation);
-  }
-
-  window.onkeydown = (event) => {
-    if (event.key === 'Escape') closeMobileDrawer();
-  };
-
-  window.onpopstate = () => {
-    const pathSlug = window.location.pathname.replace(/^\//, '');
-    if (!pathSlug || pathSlug === state.currentSlug) return;
-    selectCommand(pathSlug, false);
-  };
-}
-
-document.addEventListener('DOMContentLoaded', initPage);
-document.addEventListener('astro:page-load', initPage);
+  });
 </script>

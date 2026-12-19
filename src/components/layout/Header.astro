@@ -1,106 +1,98 @@
 ---
+import BookOpen from '@lucide/astro/icons/book-open';
+import Flag from '@lucide/astro/icons/flag';
+import Server from '@lucide/astro/icons/server';
+import UserRound from '@lucide/astro/icons/user-round';
 import Search from '../ui/Search.astro';
+import Icon from '../ui/Icon.astro';
 import { commands } from '../../data/generated/commands';
+
+const sites = [
+  ['Knowledge Base', 'https://kb.villaarreola.com', BookOpen],
+  ['CTF Writeups', 'https://ctf.villaarreola.com', Flag],
+  ['HomeLab', 'https://lab.villaarreola.com', Server],
+  ['Portfolio', 'https://www.villaarreola.com', UserRound],
+] as const;
 ---
-
-<header class="glass-panel sticky top-0 z-40 border-b border-white/30 dark:border-slate-700/50">
-  <div class="flex flex-row items-center justify-between px-3 py-2 gap-2 max-w-7xl mx-auto w-full">
-
-    <!-- Logo -->
-    <div class="shrink-0">
-      <a href="/" class="flex items-center gap-2 transition-transform duration-200 hover:scale-[1.02]">
-        <img src="/MVLOGO.png" alt="Villa Arreola Logo" width="32" height="32" class="h-7 w-7 rounded-lg ring-1 ring-sky-300/60 dark:ring-sky-700/60" />
-        <span class="text-sm font-bold text-slate-800 dark:text-slate-100 tracking-tight hidden sm:block">Cheatsheet</span>
-      </a>
-    </div>
-
-    <!-- Search (compact) -->
-    <div class="flex-1 min-w-0 max-w-sm">
-      <Search commands={commands} compact={true} />
-    </div>
-
-    <!-- Nav links -->
-    <nav aria-label="Sitios relacionados" class="hidden sm:flex items-center gap-3 shrink-0">
-      <a href="https://ctf.villaarreola.com" target="_blank" rel="noopener noreferrer" class="nav-link group">
-        <span class="nav-icon bg-orange-500/90">
-          <svg viewBox="0 0 16 16" fill="currentColor" class="h-2.5 w-2.5 text-white">
-            <path d="M2 10s1-.75 3-.75 3.75 1.5 6 1.5 3-.75 3-.75V2s-1 .75-3 .75-3.75-1.5-6-1.5S2 2 2 2zm0 8V10"/>
-          </svg>
-        </span>
-        <span>CTF</span>
-      </a>
-      <span class="text-slate-600/50 dark:text-slate-500/60 text-sm select-none">|</span>
-      <a href="https://lab.villaarreola.com" target="_blank" rel="noopener noreferrer" class="nav-link group">
-        <span class="nav-icon bg-violet-500/90">
-          <svg viewBox="0 0 16 16" fill="currentColor" class="h-2.5 w-2.5 text-white">
-            <path d="M14 1H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4v1H4v1h8v-1h-2v-1h4a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zm-1 10H3V3h10v8z"/>
-          </svg>
-        </span>
-        <span>HomeLab</span>
-      </a>
-      <span class="text-slate-600/50 dark:text-slate-500/60 text-sm select-none">|</span>
-      <a href="https://kb.villaarreola.com" target="_blank" rel="noopener noreferrer" class="nav-link group">
-        <span class="nav-icon bg-emerald-500/90">
-          <svg viewBox="0 0 16 16" fill="currentColor" class="h-2.5 w-2.5 text-white">
-            <path d="M6 1a1 1 0 0 0-1 1v1H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-1V2a1 1 0 0 0-2 0v1H6V2a1 1 0 0 0-1-1zm3 6H7V5h2v2zm0 3H7V8h2v2z"/>
-          </svg>
-        </span>
-        <span>Knowledge Base</span>
-      </a>
+<header id="masthead">
+  <div class="shell masthead-inner">
+    <a href="/" class="brand" aria-label="Inicio de Cheatsheets">
+      <img src="/MVLOGO.png" alt="" width="36" height="36" />
+      Cheatsheets
+    </a>
+    <details id="sites" class="relative">
+      <summary class="inline-control" aria-controls="sites-links">Sitios <Icon name="down" size={16} /></summary>
+      <nav id="sites-links" aria-label="Sitios relacionados" class="popover">
+        {sites.map(([label, url, ProductIcon]) => (
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            <ProductIcon size={18} stroke-width={2} aria-hidden="true" focusable="false" />{label}
+          </a>
+        ))}
+      </nav>
+    </details>
+    <Search commands={commands} />
+    <nav class="related" aria-label="Sitios relacionados">
+      {sites.map(([label, url, ProductIcon]) => (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <ProductIcon size={18} stroke-width={2} aria-hidden="true" focusable="false" />{label}
+        </a>
+      ))}
     </nav>
-
   </div>
 </header>
 
+<script>
+  const observer = new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--header-h', entry.target.getBoundingClientRect().height + 'px');
+  });
+  document.addEventListener('astro:page-load', () => {
+    observer.disconnect();
+    observer.observe(document.getElementById('masthead')!);
+  });
+  document.addEventListener('keydown', event => {
+    const sites = document.querySelector<HTMLDetailsElement>('#sites[open]');
+    if (event.key === 'Escape' && sites && !document.querySelector('dialog[open]')) {
+      sites.open = false;
+      sites.querySelector('summary')!.focus();
+    }
+  });
+  for (const type of ['click', 'focusin']) {
+    document.addEventListener(type, event => {
+      const sites = document.querySelector<HTMLDetailsElement>('#sites[open]');
+      if (sites && event.target instanceof Node && !sites.contains(event.target)) sites.open = false;
+    });
+  }
+</script>
+
 <style>
-  .nav-link {
-    @apply flex items-center gap-1.5 text-xs font-medium
-           text-slate-500 dark:text-slate-400
-           hover:text-slate-900 dark:hover:text-slate-100
-           transition-colors duration-150 select-none;
+  #masthead {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--va-canvas);
+    border-bottom: 1px solid var(--va-divider);
   }
-  .nav-link--active {
-    @apply text-slate-800 dark:text-slate-200;
+  .masthead-inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: .375rem 1rem;
+    padding-block: .5rem .75rem;
   }
-  .nav-icon {
-    @apply flex items-center justify-center h-4 w-4 rounded-[4px] shrink-0;
+  .brand, nav a { display: flex; align-items: center; gap: .375rem; min-height: 2.75rem; }
+  .brand { gap: .75rem; font-size: 1.125rem; font-weight: 800; width: fit-content; }
+  .brand img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
+  nav a { color: var(--va-muted); font-size: .9375rem; gap: .5rem; }
+  nav a:is(:hover, :focus-visible, :active, [aria-current="page"]) { color: var(--va-focus); text-decoration: underline; }
+  summary:hover { color: var(--va-focus); }
+  .popover { right: 0; width: min(14rem, 90vw); padding: .5rem 1rem; top: 100%; }
+  .related { display: none; }
+  @media (min-width: 42rem) {
+    .masthead-inner { grid-template-columns: auto 1fr auto; gap: 2rem; padding-block: 1rem; }
+    #sites { grid-area: 1/3; }
+  }
+  @media (min-width: 72rem) {
+    #sites { display: none; }
+    .related { display: flex; gap: 1.25rem; }
   }
 </style>
-
-<script>
-function setHeaderHeightVar() {
-  const headerEl = document.querySelector('header');
-  if (!headerEl) return;
-  document.documentElement.style.setProperty('--header-h', `${headerEl.getBoundingClientRect().height}px`);
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  setHeaderHeightVar();
-  const headerEl = document.querySelector('header');
-  if (headerEl && 'ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => setHeaderHeightVar());
-    ro.observe(headerEl as Element);
-  }
-});
-
-window.addEventListener('resize', setHeaderHeightVar);
-</script>
-
-<script>
-function setHeaderHeightVar() {
-  const headerEl = document.querySelector('header');
-  if (!headerEl) return;
-  document.documentElement.style.setProperty('--header-h', `${headerEl.getBoundingClientRect().height}px`);
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  setHeaderHeightVar();
-  const headerEl = document.querySelector('header');
-  if (headerEl && 'ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => setHeaderHeightVar());
-    ro.observe(headerEl as Element);
-  }
-});
-
-window.addEventListener('resize', setHeaderHeightVar);
-</script>

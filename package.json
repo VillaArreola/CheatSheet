@@ -12,6 +12,7 @@
     "sync:all": "npm run sync && npm run sync:md"
   },
   "dependencies": {
+    "@lucide/astro": "1.94.0",
     "@notionhq/client": "^2.2.14",
     "astro": "^5.18.0",
     "autoprefixer": "^10.4.21",
