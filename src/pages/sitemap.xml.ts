@@ -1,6 +1,6 @@
 import { commands } from '../data/generated/commands';
 
-const SITE = 'https://cheatsheet.villaarreola.com';
+const SITE = new URL(import.meta.env.SITE).origin;
 
 const staticPages = [
   { loc: `${SITE}/`, priority: '1.0', changefreq: 'weekly' },

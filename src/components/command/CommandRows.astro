@@ -1,0 +1,34 @@
+---
+import Favorite from './Favorite.astro';
+import Icon from '../ui/Icon.astro';
+import { commands } from '../../data/generated/commands';
+
+interface Props { current?: string }
+const { current } = Astro.props;
+const rows = [...commands].sort((a, b) => a.title.localeCompare(b.title, 'es'));
+---
+<section id="command-list" aria-label="Comandos">
+  <div class="list-heading">
+    <h2>{current ? 'Explorador' : 'Comandos'}</h2>
+    <span id="group-status" role="status">Todas · {rows.length}</span>
+  </div>
+  <ul>
+    {rows.map(command => {
+      const slug = command.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return (
+        <li data-row={command.id} data-group={command.category}>
+          <a data-action="open-command" data-command={slug} href={`/${slug}`} aria-current={current === slug ? 'page' : undefined}>
+            <span class:list={['row-title', { 'long-title': command.title.trim().length > 16 }]}>{command.title}</span>
+            <span class="category"><Icon name={command.category} size={16} />{command.category}</span>
+            <span class="summary">{command.description}</span>
+          </a>
+          <Favorite command={command} />
+        </li>
+      );
+    })}
+  </ul>
+  <div id="empty-group" hidden>
+    <p>Sin favoritos. Marca la estrella de un comando para guardarlo aquí.</p>
+    <button class="secondary" id="show-all">Ver todos</button>
+  </div>
+</section>

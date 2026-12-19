@@ -1,0 +1,173 @@
+---
+import Icon from '../ui/Icon.astro';
+import { commands } from '../../data/generated/commands';
+
+const categories = [...new Set(commands.map(c => c.category))]
+  .map(id => ({ id, label: id, count: commands.filter(c => c.category === id).length }))
+  .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id, 'es'));
+const groups = [
+  { id: 'all', label: 'Todas', count: commands.length },
+  { id: 'favorites', label: 'Favoritos', count: 0 },
+  ...categories,
+];
+---
+<div id="groups" role="region" aria-label="Categorías y tema">
+  <nav aria-label="Grupos de comandos" class="group-list">
+    {groups.map(({ id, label, count }) => (
+      <button type="button" data-action="set-group" data-group={id} aria-pressed={id === 'all'} aria-label={label}>
+        <Icon name={id} /><span>{label}</span>
+        <span class="count" data-favorites-count={id === 'favorites' || undefined}>{count}</span>
+      </button>
+    ))}
+  </nav>
+  <div class="theme-switch" role="group" aria-label="Tema">
+    <button data-theme-mode="vault" aria-pressed="true">Vault</button>
+    <button data-theme-mode="black" aria-pressed="false">Black</button>
+  </div>
+</div>
+
+<button id="mobile-nav-toggle" class="inline-control secondary" aria-expanded="false" aria-controls="mobile-nav-drawer">
+  <Icon name="all" size={18} /> Explorar
+</button>
+<dialog id="mobile-nav-drawer" aria-labelledby="explore-title">
+  <div class="dialog-heading">
+    <h2 id="explore-title">Explorar</h2>
+    <button class="icon-button" id="mobile-nav-close" aria-label="Cerrar explorador" autofocus>
+      <Icon name="close" size={24} />
+    </button>
+  </div>
+  <div class="drawer-body">
+    <label for="mobile-group" class="sr-only">Grupo</label>
+    <select id="mobile-group">
+      {groups.map(({ id, label, count }) => (
+        <option value={id} data-label={label}>{label} ({count})</option>
+      ))}
+    </select>
+    <div id="mobile-list"></div>
+  </div>
+</dialog>
+
+<script>
+  const favoritesKey = 'cheatsheet-favorites-v1';
+  const navKey = 'cheatsheet-nav-state-v1';
+  let favorites = new Set<string>();
+  let group = 'all';
+
+  document.addEventListener('astro:page-load', () => {
+    const groups = document.getElementById('groups');
+    if (!groups) return;
+    const filters = groups.querySelectorAll<HTMLButtonElement>('[data-group]');
+    const select = document.querySelector<HTMLSelectElement>('#mobile-group')!;
+    const drawer = document.querySelector<HTMLDialogElement>('#mobile-nav-drawer')!;
+    const toggle = document.getElementById('mobile-nav-toggle')!;
+    const list = document.getElementById('command-list')!;
+    const theme = groups.querySelector<HTMLElement>('.theme-switch')!;
+    const aside = list.closest('aside');
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-row]'));
+    const drawerBody = drawer.querySelector<HTMLElement>('.drawer-body')!;
+    const announcement = document.getElementById('group-status')!;
+    const stars = document.querySelectorAll<HTMLButtonElement>('[data-action="toggle-favorite"]');
+
+    try {
+      const ids = JSON.parse(localStorage.getItem(favoritesKey) ?? '[]');
+      if (Array.isArray(ids)) favorites = new Set(ids);
+      group = JSON.parse(localStorage.getItem(navKey) ?? 'null')?.group ?? 'all';
+    } catch { /* Keep the session state if storage is blocked. */ }
+    const current = list.querySelector<HTMLElement>('[aria-current]');
+    const currentRow = current?.closest<HTMLElement>('[data-row]');
+    if (!Array.from(filters).some(filter => filter.dataset.group === group)
+      || (currentRow && !matchesGroup(currentRow))) group = 'all';
+
+    function matchesGroup(row: HTMLElement) {
+      if (group === 'favorites') return favorites.has(row.dataset.row!);
+      return group === 'all' || row.dataset.group === group;
+    }
+
+    function refresh() {
+      select.value = group;
+      const count = rows.filter(row => favorites.has(row.dataset.row!)).length;
+      select.querySelector('option[value="favorites"]')!.textContent = 'Favoritos (' + count + ')';
+      document.querySelectorAll('[data-favorites-count]').forEach(el => el.textContent = String(count));
+      filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter.dataset.group === group)));
+      stars.forEach(star => star.setAttribute('aria-pressed', String(favorites.has(star.dataset.id!))));
+      rows.forEach(row => row.hidden = !matchesGroup(row));
+      const visible = rows.filter(row => !row.hidden);
+      document.getElementById('empty-group')!.hidden = visible.length > 0;
+      announcement.textContent = select.selectedOptions[0].dataset.label + ' · ' + visible.length;
+    }
+
+    function setGroup(value: string) {
+      group = value;
+      try { localStorage.setItem(navKey, JSON.stringify({ group })); } catch { /* Session only. */ }
+      refresh();
+      if (aside) aside.scrollTop = 0;
+      if (drawer.open) {
+        drawer.scrollTop = 0;
+        drawerBody.scrollTop = 0;
+      } else if (!aside && list.getBoundingClientRect().top < document.getElementById('masthead')!.offsetHeight) {
+        list.scrollIntoView({ block: 'start' });
+      }
+    }
+
+    filters.forEach(filter => filter.onclick = () => setGroup(filter.dataset.group!));
+    select.onchange = () => setGroup(select.value);
+    document.getElementById('show-all')!.onclick = () => {
+      setGroup('all');
+      (drawer.open ? select : filters[0]).focus();
+    };
+    stars.forEach(star => {
+      star.onclick = () => {
+        const id = star.dataset.id!;
+        const row = star.closest<HTMLElement>('[data-row]');
+        const index = row ? rows.indexOf(row) : -1;
+        if (favorites.has(id)) favorites.delete(id);
+        else favorites.add(id);
+        refresh();
+        if (row?.hidden) {
+          const next = rows.slice(index + 1).find(item => !item.hidden)
+            ?? rows.slice(0, index).reverse().find(item => !item.hidden);
+          (next?.querySelector('button') ?? document.getElementById('show-all'))?.focus();
+        }
+        try {
+          localStorage.setItem(favoritesKey, JSON.stringify([...favorites]));
+        } catch {
+          announcement.textContent += ' · Favoritos solo en esta sesión';
+        }
+      };
+    });
+
+    // Keep one set of links and stars when opening the native dialog.
+    const anchor = document.createComment('command-list');
+    list.before(anchor);
+    let scrollPosition = 0;
+    toggle.onclick = () => {
+      scrollPosition = window.scrollY;
+      document.getElementById('mobile-list')!.append(list);
+      drawer.append(theme);
+      toggle.setAttribute('aria-expanded', 'true');
+      drawer.showModal();
+      drawer.scrollTop = 0;
+      drawerBody.scrollTop = 0;
+    };
+    document.getElementById('mobile-nav-close')!.onclick = () => drawer.close();
+    drawer.onclick = event => {
+      if (event.target === drawer || (event.target instanceof Element && event.target.closest('a'))) drawer.close();
+    };
+    drawer.onclose = () => {
+      if (!drawer.isConnected) return;
+      anchor.after(list);
+      groups.append(theme);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.focus({ preventScroll: true });
+      window.scrollTo(0, scrollPosition);
+    };
+    refresh();
+    if (current && aside && current.offsetTop + current.offsetHeight > aside.clientHeight) {
+      aside.scrollTop = current.offsetTop - aside.clientHeight / 2;
+    }
+  });
+
+  matchMedia('(min-width: 64rem)').addEventListener('change', event => {
+    if (event.matches) document.querySelector<HTMLDialogElement>('#mobile-nav-drawer[open]')?.close();
+  });
+</script>
